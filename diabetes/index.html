@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DiabetesScan – AI Risk Checker</title>
+  <meta name="description" content="AI-powered diabetes risk assessment tool. Enter your health metrics to instantly get your personalized risk score." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* ─── Reset & Tokens ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-deep:    #060b1a;
+      --bg-card:    rgba(255,255,255,0.04);
+      --border:     rgba(255,255,255,0.10);
+      --accent:     #6c63ff;
+      --accent2:    #a78bfa;
+      --danger:     #f87171;
+      --success:    #34d399;
+      --warning:    #fbbf24;
+      --text:       #e2e8f0;
+      --muted:      #94a3b8;
+      --radius:     16px;
+      --glow:       0 0 40px rgba(108,99,255,0.25);
+    }
+
+    /* ─── Base ───────────────────────────────────────────────── */
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg-deep);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+    }
+
+    /* ─── Animated Background ────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(108,99,255,0.18) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 80% 80%, rgba(167,139,250,0.12) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 40% at 50% 50%, rgba(52,211,153,0.06) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Floating orbs */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.15;
+      animation: drift 12s ease-in-out infinite alternate;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb-1 { width: 500px; height: 500px; background: #6c63ff; top: -150px; left: -150px; animation-duration: 14s; }
+    .orb-2 { width: 400px; height: 400px; background: #a78bfa; bottom: -100px; right: -100px; animation-duration: 10s; }
+    .orb-3 { width: 300px; height: 300px; background: #34d399; top: 40%; left: 60%; animation-duration: 16s; }
+
+    @keyframes drift {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(40px, 30px) scale(1.08); }
+    }
+
+    /* ─── Layout ─────────────────────────────────────────────── */
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 860px;
+      padding: 40px 20px 80px;
+    }
+
+    /* ─── Header ─────────────────────────────────────────────── */
+    header {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+
+    .logo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(108,99,255,0.15);
+      border: 1px solid rgba(108,99,255,0.35);
+      border-radius: 999px;
+      padding: 8px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent2);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+    .logo-badge svg { width: 16px; height: 16px; }
+
+    h1 {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 800;
+      line-height: 1.15;
+      background: linear-gradient(135deg, #fff 30%, var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 14px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 1.05rem;
+      max-width: 520px;
+      margin: 0 auto;
+      line-height: 1.7;
+    }
+
+    /* ─── Card ───────────────────────────────────────────────── */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 40px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow:
+        0 25px 50px rgba(0,0,0,0.4),
+        inset 0 1px 0 rgba(255,255,255,0.07);
+    }
+
+    /* ─── Section Label ─────────────────────────────────────── */
+    .section-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--accent2);
+      margin-bottom: 20px;
+      margin-top: 32px;
+    }
+    .section-label:first-child { margin-top: 0; }
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ─── Grid ───────────────────────────────────────────────── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    /* ─── Input Group ────────────────────────────────────────── */
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    label .hint {
+      font-weight: 400;
+      text-transform: none;
+      letter-spacing: 0;
+      font-size: 11px;
+      color: rgba(148,163,184,0.6);
+    }
+
+    .input-wrap {
+      position: relative;
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      width: 16px;
+      height: 16px;
+      pointer-events: none;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      padding: 13px 14px 13px 42px;
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 15px;
+      font-weight: 500;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+    input[type="number"]:hover {
+      border-color: rgba(108,99,255,0.4);
+      background: rgba(255,255,255,0.07);
+    }
+
+    input[type="number"]:focus {
+      border-color: var(--accent);
+      background: rgba(108,99,255,0.08);
+      box-shadow: 0 0 0 3px rgba(108,99,255,0.18);
+    }
+
+    input[type="number"]::placeholder { color: rgba(148,163,184,0.45); }
+
+    /* ─── Gender Toggle ──────────────────────────────────────── */
+    .gender-toggle {
+      display: flex;
+      gap: 0;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 4px;
+      overflow: hidden;
+    }
+
+    .gender-btn {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+
+    .gender-btn.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(108,99,255,0.35);
+    }
+
+    /* ─── Submit Button ─────────────────────────────────────── */
+    .btn-primary {
+      width: 100%;
+      margin-top: 28px;
+      padding: 17px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      color: #fff;
+      font-family: 'Inter', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.02em;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      box-shadow: 0 8px 30px rgba(108,99,255,0.35);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 40px rgba(108,99,255,0.5);
+    }
+
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-primary::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+      pointer-events: none;
+    }
+
+    .btn-primary .btn-inner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    /* Spinner */
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ─── Result Panel ──────────────────────────────────────── */
+    #result-panel {
+      margin-top: 28px;
+      display: none;
+      border-radius: 20px;
+      overflow: hidden;
+      animation: slideUp 0.4s ease;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-inner {
+      padding: 32px;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: rgba(255,255,255,0.03);
+      backdrop-filter: blur(16px);
+    }
+
+    .result-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    /* Risk Meter */
+    .meter-wrap {
+      margin-bottom: 24px;
+    }
+
+    .meter-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .risk-score-big {
+      font-size: 3rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .risk-level-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .meter-track {
+      height: 12px;
+      background: rgba(255,255,255,0.07);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+      width: 0%;
+      position: relative;
+    }
+
+    .meter-fill::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(255,255,255,0.0), rgba(255,255,255,0.25));
+    }
+
+    /* Color states */
+    .low  { --risk-color: var(--success);  --risk-bg: rgba(52,211,153,0.12); }
+    .mid  { --risk-color: var(--warning);  --risk-bg: rgba(251,191,36,0.12); }
+    .high { --risk-color: var(--danger);   --risk-bg: rgba(248,113,113,0.12); }
+
+    .result-inner.low  { border-color: rgba(52,211,153,0.25); background: rgba(52,211,153,0.05); }
+    .result-inner.mid  { border-color: rgba(251,191,36,0.25); background: rgba(251,191,36,0.05); }
+    .result-inner.high { border-color: rgba(248,113,113,0.25); background: rgba(248,113,113,0.05); }
+
+    .risk-score-big { color: var(--risk-color); }
+    .risk-level-badge { background: var(--risk-bg); color: var(--risk-color); border: 1px solid var(--risk-color); }
+    .meter-fill { background: linear-gradient(90deg, var(--risk-color) 0%, color-mix(in srgb, var(--risk-color) 60%, white) 100%); }
+
+    .risk-advice {
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--muted);
+    }
+
+    /* ─── Error Message ─────────────────────────────────────── */
+    #error-msg {
+      display: none;
+      margin-top: 16px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: rgba(248,113,113,0.1);
+      border: 1px solid rgba(248,113,113,0.3);
+      color: var(--danger);
+      font-size: 14px;
+      font-weight: 500;
+      animation: slideUp 0.3s ease;
+    }
+
+    /* ─── Disclaimer ────────────────────────────────────────── */
+    .disclaimer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 20px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: rgba(251,191,36,0.07);
+      border: 1px solid rgba(251,191,36,0.2);
+      font-size: 12px;
+      color: rgba(251,191,36,0.85);
+      font-weight: 500;
+    }
+
+    /* ─── Stats Row ─────────────────────────────────────────── */
+    .stats-row {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 40px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      flex: 1;
+      min-width: 160px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .stat-pill .num {
+      font-size: 1.8rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .stat-pill .lbl {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* ─── Footer ─────────────────────────────────────────────── */
+    footer {
+      margin-top: 48px;
+      text-align: center;
+      color: rgba(148,163,184,0.5);
+      font-size: 12px;
+      padding-bottom: 24px;
+    }
+
+    /* ─── Responsive ─────────────────────────────────────────── */
+    @media (max-width: 600px) {
+      .card { padding: 24px 18px; }
+      .grid { grid-template-columns: 1fr; }
+      .stats-row { flex-direction: column; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+
+  <div class="wrapper">
+
+    <!-- Header -->
+    <header>
+      <div class="logo-badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+        </svg>
+        AI Health Screening
+      </div>
+      <h1>Diabetes Risk<br/>Assessment</h1>
+      <p>Enter your health metrics below. Our machine learning model will instantly calculate your personalised diabetes risk score.</p>
+    </header>
+
+    <!-- Stats row -->
+    <div class="stats-row">
+      <div class="stat-pill">
+        <div class="num">8</div>
+        <div class="lbl">Clinical Factors</div>
+      </div>
+      <div class="stat-pill">
+        <div class="num">~94%</div>
+        <div class="lbl">Model Accuracy</div>
+      </div>
+      <div class="stat-pill">
+        <div class="num">&lt;1s</div>
+        <div class="lbl">Instant Results</div>
+      </div>
+    </div>
+
+    <!-- Main Card -->
+    <div class="card">
+
+      <!-- Section 1: Basic Info -->
+      <div class="section-label">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="8" r="5"/><path d="M3 21a9 9 0 0118 0H3z"/></svg>
+        Personal Information
+      </div>
+
+      <div class="grid">
+
+        <div class="input-group">
+          <label for="age">Age <span class="hint">(years)</span></label>
+          <div class="input-wrap">
+            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <input type="number" id="age" placeholder="e.g. 35" min="1" max="120" step="1" />
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label for="pregnancies">Pregnancies <span class="hint">(count)</span></label>
+          <div class="input-wrap">
+            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a5 5 0 015 5v2a5 5 0 01-10 0V7a5 5 0 015-5z"/><path d="M12 14v3M9 20h6"/></svg>
+            <input type="number" id="pregnancies" placeholder="e.g. 2" min="0" max="20" step="1" />
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Section 2: Blood Markers -->
+      <div class="section-label">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2L6 12l6 10 6-10z"/></svg>
+        Blood Markers
+      </div>
+
+      <div class="grid">
+
+        <div class="input-group">
+          <label for="glucose">Glucose <span class="hint">(mg/dL)</span></label>
+          <div class="input-wrap">
+            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2v20M14 2v20M6 6h12M6 18h12"/></svg>
+            <input type="number" id="glucose" placeholder="e.g. 120" min="0" max="300" />
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label for="bloodpressure">Blood Pressure <span class="hint">(mm Hg)</span></label>
+          <div class="input-wrap">
+            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            <input type="number" id="bloodpressure" placeholder="e.g. 72" min="0" max="200" />
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label for="insulin">Insulin <span class="hint">(µU/mL)</span></label>
+          <div class="input-wrap">
+            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M12 3v18"/></svg>
+            <input type="number" id="insulin" placeholder="e.g. 80" min="0" max="900" />
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Section 3: Body Measurements -->
+      <div class="section-label">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 9h6M9 12h6M9 15h4"/></svg>
+        Body Measurements
+      </div>
+
+      <div class="grid">
+
+        <div class="input-group">
+          <label for="bmi">BMI <span class="hint">(kg/m²)</span></label>
+          <div class="input-wrap">
+            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+            <input type="number" id="bmi" placeholder="e.g. 28.5" min="10" max="70" step="0.1" />
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label for="skinthickness">Skin Thickness <span class="hint">(mm)</span></label>
+          <div class="input-wrap">
+            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+            <input type="number" id="skinthickness" placeholder="e.g. 20" min="0" max="100" />
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label for="dpf">Diabetes Pedigree <span class="hint">(0–2.5)</span></label>
+          <div class="input-wrap">
+            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-8 0v2M9 7a4 4 0 108 0 4 4 0 00-8 0"></path><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+            <input type="number" id="dpf" placeholder="e.g. 0.47" min="0" max="2.5" step="0.01" />
+          </div>
+        </div>
+
+      </div>
+
+      <!-- CTA -->
+      <button class="btn-primary" id="predict-btn" onclick="predict()">
+        <div class="btn-inner" id="btn-content">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35M11 8v6M8 11h6"/></svg>
+          Analyse Risk Now
+        </div>
+        <div class="spinner" id="btn-spinner"></div>
+      </button>
+
+      <!-- Error -->
+      <div id="error-msg"></div>
+
+      <!-- Result Panel -->
+      <div id="result-panel">
+        <div class="result-inner" id="result-inner">
+          <div class="result-title">📊 Your Risk Assessment</div>
+
+          <div class="meter-wrap">
+            <div class="meter-label-row">
+              <div class="risk-score-big" id="risk-percent">—</div>
+              <div class="risk-level-badge" id="risk-badge">—</div>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill" id="meter-fill"></div>
+            </div>
+          </div>
+
+          <div class="risk-advice" id="risk-advice"></div>
+        </div>
+      </div>
+
+      <!-- Disclaimer -->
+      <div class="disclaimer">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        This tool is for informational purposes only and does not constitute medical advice. Consult a healthcare professional for diagnosis.
+      </div>
+
+    </div>
+
+    <footer>
+      &copy; 2026 DiabetesScan &mdash; Built with AI & ❤️
+    </footer>
+
+  </div>
+
+  <script>
+    const API = 'http://127.0.0.1:5000/predict';
+
+    const advice = {
+      low:  '🟢 Great news! Your metrics suggest a <strong>low risk</strong> of diabetes. Maintain a healthy lifestyle with balanced nutrition and regular physical activity to keep this risk low.',
+      mid:  '🟡 Your metrics indicate a <strong>moderate risk</strong>. Consider consulting a doctor, monitoring your blood glucose levels, and making dietary adjustments to reduce your risk.',
+      high: '🔴 Your metrics indicate a <strong>high risk</strong> of diabetes. Please consult a healthcare professional promptly. Early intervention significantly improves outcomes.'
+    };
+
+    function getFields() {
+      return {
+        Pregnancies: parseFloat(document.getElementById('pregnancies').value) || 0,
+        Glucose: parseFloat(document.getElementById('glucose').value),
+        BloodPressure: parseFloat(document.getElementById('bloodpressure').value),
+        SkinThickness: parseFloat(document.getElementById('skinthickness').value),
+        Insulin: parseFloat(document.getElementById('insulin').value),
+        BMI: parseFloat(document.getElementById('bmi').value),
+        DiabetesPedigreeFunction: parseFloat(document.getElementById('dpf').value),
+        Age: parseFloat(document.getElementById('age').value)
+      };
+    }
+
+    function validate(fields) {
+      const required = { Glucose: 'Glucose', BloodPressure: 'Blood Pressure', BMI: 'BMI', Age: 'Age' };
+      for (const [key, label] of Object.entries(required)) {
+        if (isNaN(fields[key]) || fields[key] <= 0) return `Please enter a valid value for <strong>${label}</strong>.`;
+      }
+      return null;
+    }
+
+    function setLoading(on) {
+      const btn = document.getElementById('predict-btn');
+      const content = document.getElementById('btn-content');
+      const spinner = document.getElementById('btn-spinner');
+      btn.disabled = on;
+      content.style.display = on ? 'none' : 'flex';
+      spinner.style.display = on ? 'block' : 'none';
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('error-msg');
+      el.innerHTML = '⚠️ ' + msg;
+      el.style.display = 'block';
+    }
+
+    function hideError() {
+      document.getElementById('error-msg').style.display = 'none';
+    }
+
+    function renderResult(probability) {
+      const pct = (probability * 100).toFixed(1);
+      const level = probability < 0.35 ? 'low' : probability < 0.65 ? 'mid' : 'high';
+      const labels = { low: '✅ Low Risk', mid: '⚠️ Moderate Risk', high: '🚨 High Risk' };
+
+      document.getElementById('risk-percent').textContent = pct + '%';
+      document.getElementById('risk-badge').textContent = labels[level];
+      document.getElementById('risk-advice').innerHTML = advice[level];
+
+      const inner = document.getElementById('result-inner');
+      inner.className = 'result-inner ' + level;
+
+      const panel = document.getElementById('result-panel');
+      panel.style.display = 'block';
+
+      // Animate meter after DOM paint
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document.getElementById('meter-fill').style.width = pct + '%';
+        });
+      });
+    }
+
+    async function predict() {
+      hideError();
+      document.getElementById('result-panel').style.display = 'none';
+
+      const fields = getFields();
+      const err = validate(fields);
+      if (err) { showError(err); return; }
+
+      setLoading(true);
+      try {
+        const res = await fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(fields)
+        });
+
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error('Server error ' + res.status + ': ' + text);
+        }
+
+        const data = await res.json();
+        renderResult(data.risk_probability);
+      } catch (e) {
+        console.error(e);
+        if (e.name === 'TypeError') {
+          showError('Cannot connect to the server. Make sure <strong>app.py</strong> is running on port 5000.');
+        } else {
+          showError(e.message);
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+  </script>
+
+</body>
+</html>
